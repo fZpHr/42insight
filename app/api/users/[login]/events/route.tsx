@@ -5,7 +5,23 @@ import { getApi } from "@/lib/forty-two/api";
 import { keyRequiredResponse } from "@/lib/forty-two/user-api";
 import { cached } from "@/lib/memory-cache";
 
-/** The events one student attended: two 42 requests, on the visitor's key. */
+// Event kinds eligible for the RNCP count shown on both student pages.
+const RNCP_EVENT_KINDS = new Set([
+  "piscine",
+  "meet_up",
+  "conference",
+  "exam",
+  "challenge",
+  "hackathon",
+  "other",
+  "pedago",
+  "event",
+  "rush",
+  "workshop",
+  "partnership",
+  "speed_working",
+  "meet",
+]);
 
 const CACHE_TTL = 600;
 
@@ -25,7 +41,7 @@ export async function GET(
   try {
     const events = await cached(
       api,
-      `user-events:v1:${login}`,
+      `user-events:v2:${login}`,
       CACHE_TTL,
       async () => {
         const userResponse = await api.fetch(`/users/${encodeURIComponent(login)}`);
@@ -36,9 +52,10 @@ export async function GET(
 
         const user = await userResponse.json();
 
-        return api.fetchAllPages(`/users/${user.id}/events`, {
+        const userEvents = await api.fetchAllPages(`/users/${user.id}/events`, {
           maxPages: 5,
         });
+        return userEvents.filter((event) => RNCP_EVENT_KINDS.has(event?.kind));
       },
     );
 
