@@ -26,7 +26,7 @@ export async function GET() {
   try {
     const commits = await cached(GITHUB, `changelog:${REPO}`, CACHE_TTL, async () => {
       const response = await fetch(
-        `https://api.github.com/repos/${REPO}/commits?per_page=10`,
+        `https://api.github.com/repos/${REPO}/commits?per_page=30`,
         { headers: { Accept: "application/vnd.github+json" } },
       );
 
@@ -37,19 +37,22 @@ export async function GET() {
       const data = await response.json();
       const recent = Date.now() - 3 * 86_400_000;
 
-      return (Array.isArray(data) ? data : []).map((commit: any) => {
-        const date = commit.commit?.author?.date ?? null;
+      return (Array.isArray(data) ? data : [])
+        .filter((commit: any) => (commit.parents?.length ?? 0) <= 1)
+        .slice(0, 10)
+        .map((commit: any) => {
+          const date = commit.commit?.author?.date ?? null;
 
-        return {
-          message: commit.commit?.message ?? "",
-          author:
-            commit.commit?.author?.name ?? commit.author?.login ?? "unknown",
-          avatar: commit.author?.avatar_url ?? "",
-          date,
-          new: date ? new Date(date).getTime() > recent : false,
-          url: commit.html_url ?? null,
-        };
-      });
+          return {
+            message: commit.commit?.message ?? "",
+            author:
+              commit.commit?.author?.name ?? commit.author?.login ?? "unknown",
+            avatar: commit.author?.avatar_url ?? "",
+            date,
+            new: date ? new Date(date).getTime() > recent : false,
+            url: commit.html_url ?? null,
+          };
+        });
     });
 
     return NextResponse.json(commits);
