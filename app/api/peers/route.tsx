@@ -4,7 +4,7 @@ import { authOptions } from "../auth/[...nextauth]/route";
 import { getApi } from "@/lib/forty-two/api";
 import { keyRequiredResponse } from "@/lib/forty-two/user-api";
 import { cachedOnce } from "@/lib/memory-cache";
-import { listCampuses, CURSUS_ID, getCampusStudents } from "@/lib/forty-two/live-campus";
+import { listCampuses, CURSUS_ID, getCampusStudents, RosterPendingError, rosterPendingResponse } from "@/lib/forty-two/live-campus";
 import { PEER_PROJECT_IDS } from "@/lib/forty-two/peer-projects";
 import type { Project, ProjectSubscriber } from "@/types";
 
@@ -33,7 +33,7 @@ const CACHE_TTL = 600;
  * 2329 open registrations at Nice, 635 of them touched since.
  */
 const ACTIVE_WINDOW_DAYS = 180;
-const CACHE_KEY = "peers";
+const CACHE_KEY = "peers:v2";
 
 export async function GET(request: Request) {
   const session = await getServerSession(authOptions);
@@ -86,15 +86,17 @@ export async function GET(request: Request) {
       CACHE_TTL,
       async (partial) => {
     const projects = new Map<number, Project>();
-    const photos = new Map<number, string>();
+
 
     for (const [campusName, campusId] of campuses) {
-      // Without the roster the peers still stand, only without their photos.
-      const students = await getCampusStudents(campusName, api).catch(() => {
+      // Without the roster the peers still stand, without photos or levels.
+      const students = await getCampusStudents(campusName, api).catch((error) => {
+        // Let fetchJson resume a slow roster instead of caching missing levels.
+        if (error instanceof RosterPendingError) throw error;
         partial();
         return [];
       });
-      for (const student of students) photos.set(student.id, student.photoUrl);
+      const roster = new Map(students.map(student => [student.id, student] as const));
 
       // filter[campus], not filter[campus_id]: the latter is not a filterable
       // attribute on projects_users and 42 answers 400. Written without the
@@ -133,10 +135,12 @@ export async function GET(request: Request) {
         const subscriber: ProjectSubscriber = {
           userId: user.id,
           login: user.login,
-          photoUrl: photos.get(user.id) ?? null,
+          photoUrl: roster.get(user.id)?.photoUrl ?? null,
+          level: roster.get(user.id)?.level ?? null,
           validated: projectUser["validated?"] ?? null,
           status: projectUser.status,
           campus: campusName,
+          registeredAt: projectUser.created_at ?? null,
           updatedAt: projectUser.updated_at ?? null,
         };
 
@@ -150,7 +154,7 @@ export async function GET(request: Request) {
 
     return NextResponse.json(result);
   } catch (error: any) {
-
+    if (error instanceof RosterPendingError) return rosterPendingResponse(error);
     console.error("[peers] failed to build:", error.message);
     return NextResponse.json(
       { error: "Failed to fetch peers from the 42 API" },
