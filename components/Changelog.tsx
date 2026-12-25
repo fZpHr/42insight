@@ -6,6 +6,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Commit } from "@/types";
+import { ReleaseAnnouncement } from "@/components/ReleaseAnnouncement";
 import { GitCommit, Sparkles } from "lucide-react";
 
 export function Changelog() {
@@ -45,9 +46,7 @@ export function Changelog() {
     );
   }
 
-  if (!commits || commits.length === 0) {
-    return null;
-  }
+  if (!commits?.length) return <ReleaseAnnouncement />;
 
   return (
     <Card className="w-full min-w-[300px] lg:w-[425px]">
@@ -55,6 +54,7 @@ export function Changelog() {
         <CardTitle className="flex items-center gap-2">
           <GitCommit className="h-5 w-5" />
           Recent Updates
+          <ReleaseAnnouncement />
         </CardTitle>
       </CardHeader>
       <CardContent className="max-h-[400px] overflow-y-auto overflow-x-auto space-y-4">

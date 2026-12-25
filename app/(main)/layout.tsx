@@ -4,6 +4,7 @@ import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/navbar";
 import { Analytics } from "@vercel/analytics/next";
 import { TanstackProvider } from "@/lib/tanstack-provider";
+import { ReleaseAnnouncement } from "@/components/ReleaseAnnouncement";
 import { CommandMenu } from "@/components/CommandMenu";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import { useSession } from "next-auth/react";
@@ -135,6 +136,9 @@ export default function LayoutContent({ children }: { children: React.ReactNode 
       onOpenChange={handleOpenChange}
     >
       <TanstackProvider>
+        {status === "authenticated" && session.user.login && (
+          <ReleaseAnnouncement key={session.user.login} login={session.user.login} />
+        )}
         <SidebarContent>{children}</SidebarContent>
       </TanstackProvider>
     </SidebarProvider>

@@ -425,6 +425,8 @@ export type ClusterUser = {
 };
 
 export interface ProjectSubscriber {
+    level: number | null;
+    registeredAt: string | null;
     userId: number;
     login: string;
     photoUrl: string | null;
